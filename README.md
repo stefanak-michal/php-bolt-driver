@@ -7,7 +7,8 @@ created by [Neo4j](https://neo4j.com/) and documentation is available
 at [https://www.neo4j.com/](https://www.neo4j.com/docs/bolt/current/). This library is aimed to be low level, support
 all available versions and keep up with protocol messages architecture and specifications.
 
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/stefanak-michal/php-bolt-driver)
+:coffee: Maintained by the creator of [Helmly.eu](https://helmly.eu/). It is a lightweight CRM, time-tracker, and invoicing tool built specifically for solo freelancers.
+
 [![](https://img.shields.io/packagist/dt/stefanak-michal/bolt)](https://packagist.org/packages/stefanak-michal/bolt/stats)
 [![](https://img.shields.io/github/v/release/stefanak-michal/bolt)](https://github.com/stefanak-michal/Bolt/releases)
 [![](https://img.shields.io/github/commits-since/stefanak-michal/bolt/latest)](https://github.com/stefanak-michal/Bolt/releases/latest)
