@@ -2,6 +2,8 @@
 
 namespace Bolt\packstream\v1_1;
 
+use Bolt\error\UnpackException;
+
 /**
  * Class Unpacker of PackStream version 1.1
  *
@@ -13,9 +15,11 @@ class Unpacker extends \Bolt\packstream\v1\Unpacker
 {
     protected function unpackValue(?int $marker): mixed
     {
-        $output = $this->unpackUuid($marker);
-        if ($output !== null) {
-            return $output;
+        if (is_int($marker)) {
+            $output = $this->unpackUuid($marker);
+            if ($output !== null) {
+                return $output;
+            }
         }
         return parent::unpackValue($marker);
     }
@@ -23,7 +27,11 @@ class Unpacker extends \Bolt\packstream\v1\Unpacker
     private function unpackUuid(int $marker): ?Uuid
     {
         if ($marker == 0xE0) {
-            $hex = bin2hex($this->next(16));
+            $bytes = $this->next(16);
+            if (strlen($bytes) !== 16) {
+                throw new UnpackException('Invalid UUID length');
+            }
+            $hex = bin2hex($bytes);
             return new Uuid(
                 substr($hex, 0, 8)
                 . '-' . substr($hex, 8, 4)
