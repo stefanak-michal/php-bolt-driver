@@ -45,4 +45,9 @@ class UnpackerTest extends TestCase
 
         (new Unpacker())->unpack(chr(0x91) . chr(0xE0) . str_repeat("\x00", 15));
     }
+
+    public function testNullMarkerInTruncatedListReturnsNull(): void
+    {
+        $this->assertSame([null], (new Unpacker())->unpack(chr(0x91)));
+    }
 }
