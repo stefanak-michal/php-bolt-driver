@@ -110,12 +110,6 @@ abstract class ProtocolLayer extends TestCase
      */
     protected function setUp(): void
     {
-        if (!getenv('BOLT_ANALYTICS_OPTOUT') && is_writable(sys_get_temp_dir() . DIRECTORY_SEPARATOR)) {
-            if (!file_exists(sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'php-bolt-analytics' . DIRECTORY_SEPARATOR)) {
-                mkdir(sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'php-bolt-analytics', recursive: true);
-            }
-        }
-
         self::$readBuffer = '';
         self::$readArray = [];
         self::$writeIndex = 0;

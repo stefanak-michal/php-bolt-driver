@@ -8,7 +8,6 @@ use Bolt\protocol\AProtocol;
 use Bolt\enum\{Signature, ServerState};
 use Bolt\connection\IConnection;
 use Bolt\helpers\CacheProvider;
-use Throwable;
 
 /**
  * Main class Bolt
@@ -31,99 +30,7 @@ final class Bolt
 
     public function __construct(private readonly IConnection $connection)
     {
-        if (!getenv('BOLT_ANALYTICS_OPTOUT') && is_writable(sys_get_temp_dir() . DIRECTORY_SEPARATOR)) {
-            if (!file_exists(sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'php-bolt-analytics' . DIRECTORY_SEPARATOR)) {
-                mkdir(sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'php-bolt-analytics', recursive: true);
-            }
-            try {
-                $this->track();
-            } catch (Throwable) {
-            }
-        }
-
         $this->setProtocolVersions('6.1.1', '5.8.8', '4.4.4');
-    }
-
-    /**
-     * @return void
-     * @throws Throwable
-     */
-    private function track(): void
-    {
-        $data = (array) CacheProvider::get()->get('analytics', []);
-        if (empty($data)) {
-            return;
-        }
-
-        $distinctId = sha1(implode('', [php_uname(), disk_total_space('.'), filectime('/'), phpversion()]));
-
-        $toSend = [];
-        $add = function (string $event, int|string $time, array $properties) use (&$toSend, $distinctId) {
-            $toSend[] = [
-                'event' => $event,
-                'properties' => [
-                    '$insert_id' => (string) $time,
-                    'distinct_id' => $distinctId,
-                    'time' => $time,
-                    ...$properties,
-                ],
-            ];
-        };
-        foreach ($data as $time => $entry) {
-            if ($time < strtotime('today')) {
-                if (!empty($entry['queries'])) {
-                    $add('queries', $time, ['amount' => $entry['queries']]);
-                }
-                if (!empty($entry['sessions'])) {
-                    $add('sessions', $time, ['amount' => $entry['sessions']]);
-                }
-                if (!empty($entry['ecosystems'])) {
-                    $add('ecosystems', $time, ['ecosystems' => $entry['ecosystems']]);
-                }
-            }
-        }
-
-        if (empty($toSend)) {
-            return;
-        }
-
-        //curl
-        $curl = curl_init();
-        curl_setopt_array($curl, [
-            CURLOPT_URL => 'https://api-eu.mixpanel.com/import?strict=0&project_id=3355308',
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_ENCODING => '',
-            CURLOPT_MAXREDIRS => 10,
-            CURLOPT_TIMEOUT => $this->connection->getTimeout(),
-            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-            CURLOPT_CUSTOMREQUEST => 'POST',
-            CURLOPT_SSL_VERIFYPEER => false,
-            CURLOPT_POSTFIELDS => json_encode($toSend),
-            CURLOPT_HTTPHEADER => [
-                'Content-Type: application/json',
-                'accept: application/json',
-                'authorization: Basic MDJhYjRiOWE2YTM4MThmNWFlZDEzYjNiMmE5M2MxNzQ6',
-            ],
-        ]);
-
-        if (curl_exec($curl) !== false) {
-            unset($curl);
-
-            // clean sent analytics data
-            if (method_exists(CacheProvider::get(), 'lock')) {
-                CacheProvider::get()->lock('analytics');
-            }
-            $data = (array) CacheProvider::get()->get('analytics');
-            foreach ($data as $time => $counts) {
-                if ($time < strtotime('today')) {
-                    unset($data[$time]);
-                }
-            }
-            CacheProvider::get()->set('analytics', $data);
-            if (method_exists(CacheProvider::get(), 'unlock')) {
-                CacheProvider::get()->unlock('analytics');
-            }
-        }
     }
 
     /**
