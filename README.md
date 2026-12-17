@@ -369,11 +369,3 @@ Obtaining cache instance throughout the project is secured with `\Bolt\helpers\C
 implementation by calling `\Bolt\helpers\CacheProvider::set($cache)`.
 
 [PSR-16 specification](https://www.php-fig.org/psr/psr-16/)
-
-## :bar_chart: Analytics
-
-Bolt does collect anonymous analytics data. These data are just aggregated counts of executed queries and sessions. They
-are stored in [cache](#minidisc-psr-16-cache) and submitted once a day after midnight. You can opt out with environment
-variable `BOLT_ANALYTICS_OPTOUT`.
-
-Analytics data are public and available at [Mixpanel](https://eu.mixpanel.com/p/7ttVKqvjdqJtGCjLCFgdeC).

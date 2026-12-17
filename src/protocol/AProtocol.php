@@ -9,7 +9,6 @@ use Bolt\error\UnpackException;
 use Bolt\packstream\{IPacker, IUnpacker};
 use Bolt\connection\IConnection;
 use Bolt\error\ConnectException;
-use Bolt\helpers\CacheProvider;
 
 /**
  * Abstract class AProtocol
@@ -27,9 +26,6 @@ abstract class AProtocol
     protected IUnpacker $unpacker;
 
     public ServerState $serverState;
-
-    private int $writeCalls = 0;
-    private array $ecosystems = [];
 
     /**
      * Multiple RUN statements in transaction generates "streams" which are pulled or discarded
@@ -77,7 +73,6 @@ abstract class AProtocol
      */
     protected function write(iterable $generator): void
     {
-        $this->writeCalls++;
         foreach ($generator as $buffer) {
             $this->connection->write($buffer);
         }
@@ -161,15 +156,6 @@ abstract class AProtocol
             $response = new Response($message, $signature, $content);
         }
 
-        if (
-            $response->signature === Signature::SUCCESS
-            && ($response->message === Message::INIT || $response->message === Message::HELLO)
-            && !empty($response->content['server'])
-            && is_string($response->content['server'])
-        ) {
-            $this->ecosystems[] = $response->content['server'];
-        }
-
         if ($response->signature !== Signature::RECORD) {
             array_shift($this->pipelinedMessages);
         }
@@ -198,37 +184,5 @@ abstract class AProtocol
         }
 
         return $response;
-    }
-
-    public function __destruct()
-    {
-        if (getenv('BOLT_ANALYTICS_OPTOUT')) {
-            return;
-        }
-
-        if (method_exists(CacheProvider::get(), 'lock')) {
-            CacheProvider::get()->lock('analytics');
-        }
-
-        // update analytics data
-        $data = (array) CacheProvider::get()->get('analytics');
-        $today = strtotime('today');
-        $data[$today] = [
-            'queries' => ($data[$today]['queries'] ?? 0) + $this->writeCalls,
-            'sessions' => ($data[$today]['sessions'] ?? 0) + 1,
-            'ecosystems' => array_values(
-                array_unique(
-                    array_merge(
-                        $data[$today]['ecosystems'] ?? [],
-                        $this->ecosystems,
-                    ),
-                ),
-            ),
-        ];
-        CacheProvider::get()->set('analytics', $data);
-
-        if (method_exists(CacheProvider::get(), 'unlock')) {
-            CacheProvider::get()->unlock('analytics');
-        }
     }
 }

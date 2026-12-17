@@ -112,7 +112,6 @@ class FileCacheTest extends TestCase
 
         $reflection = new \ReflectionClass($this->cache);
         $property = $reflection->getProperty('handles');
-        $property->setAccessible(true);
         $handles = $property->getValue($this->cache);
         $this->assertFalse(array_key_exists($key, $handles));
     }
