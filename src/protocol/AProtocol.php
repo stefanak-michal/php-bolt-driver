@@ -36,6 +36,12 @@ abstract class AProtocol
     protected int $openStreams = 0;
 
     /**
+     * Outgoing chunks are coalesced until at least this many bytes are pending, then written to the connection at once.
+     * 0 disables buffering (every chunk is written separately).
+     */
+    protected int $writeBufferSize = 65536;
+
+    /**
      * @throws UnpackException
      * @throws PackException
      */
@@ -73,8 +79,18 @@ abstract class AProtocol
      */
     protected function write(iterable $generator): void
     {
+        // Packer yields many tiny chunks (one per packed value). Coalesce them so we issue
+        // one socket write per ~writeBufferSize bytes instead of one per chunk.
+        $pending = '';
         foreach ($generator as $buffer) {
-            $this->connection->write($buffer);
+            $pending .= $buffer;
+            if (strlen($pending) >= $this->writeBufferSize) {
+                $this->connection->write($pending);
+                $pending = '';
+            }
+        }
+        if ($pending !== '') {
+            $this->connection->write($pending);
         }
     }
 
