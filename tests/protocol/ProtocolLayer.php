@@ -54,23 +54,35 @@ abstract class ProtocolLayer extends TestCase
             ->method('write')
             ->with(
                 $this->callback(function ($buffer) {
-                    if (bin2hex($buffer) == '0000') {
-                        return true;
-                    }
-
                     //skip write buffer check
                     if (empty(self::$writeBuffer)) {
                         return true;
                     }
 
-                    $i = self::$writeIndex;
-                    self::$writeIndex++;
-                    if (self::$writeIndex >= count(self::$writeBuffer)) {
-                        self::$writeIndex = 0;
+                    //protocol coalesces chunks into larger writes, split them again to verify every chunk
+                    $length = strlen($buffer);
+                    for ($offset = 0; $offset < $length;) {
+                        $size = unpack('n', $buffer, $offset)[1];
+                        if ($size === 0) { //end marker
+                            $offset += 2;
+                            continue;
+                        }
+                        $chunk = substr($buffer, $offset, $size + 2);
+                        $offset += $size + 2;
+
+                        $i = self::$writeIndex;
+                        self::$writeIndex++;
+                        if (self::$writeIndex >= count(self::$writeBuffer)) {
+                            self::$writeIndex = 0;
+                        }
+
+                        //verify expected buffer
+                        if (hex2bin(str_replace(' ', '', self::$writeBuffer[$i] ?? '')) !== $chunk) {
+                            return false;
+                        }
                     }
 
-                    //verify expected buffer
-                    return hex2bin(str_replace(' ', '', self::$writeBuffer[$i] ?? '')) === $buffer;
+                    return true;
                 }),
             );
 
