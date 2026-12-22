@@ -23,7 +23,7 @@ jobs:
         with:
           php-version: '8.6'
           extensions: mbstring, sockets
-          coverage: xdebug
+          coverage: none
           ini-values: max_execution_time=0, variables_order="EGPCS"
 
       - name: Install dependencies

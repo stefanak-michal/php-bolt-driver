@@ -5,6 +5,10 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     branches: [ master ]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check-format:
     if: ${{ github.event.pull_request.draft == false }}
@@ -66,3 +70,7 @@ jobs:
   tugraph:
     needs: check-format
     uses: ./.github/workflows/ecosystem-tugraph.yml
+
+  slow-tests:
+    needs: check-format
+    uses: ./.github/workflows/slow-tests.yml

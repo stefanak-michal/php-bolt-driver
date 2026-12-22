@@ -1,0 +1,42 @@
+name: Slow Integration Tests on PHP 8.6
+
+on:
+  workflow_call:
+
+jobs:
+  slow-tests:
+    runs-on: ubuntu-latest
+    name: "Running Slow Integration tests for PHP 8.6 on Neo4j 2026"
+
+    services:
+      neo4j:
+        image: neo4j:2026
+        env:
+          NEO4J_AUTH: neo4j/nothing123
+          NEO4J_PLUGINS: '["apoc"]'
+        ports:
+          - 7687:7687
+          - 7474:7474
+        options: >-
+          --health-cmd "wget http://localhost:7474 || exit 1"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.6'
+          extensions: mbstring, sockets
+          coverage: none
+          ini-values: max_execution_time=0, variables_order="EGPCS"
+
+      - name: Install dependencies
+        run: composer install --no-progress
+
+      - name: Test with phpunit
+        env:
+          GDB_USERNAME: neo4j
+          GDB_PASSWORD: nothing123
+        run: vendor/bin/phpunit --configuration phpunit.xml --testsuite "Neo4j" --group slow
