@@ -62,10 +62,16 @@ abstract class ProtocolLayer extends TestCase
                     //protocol coalesces chunks into larger writes, split them again to verify every chunk
                     $length = strlen($buffer);
                     for ($offset = 0; $offset < $length;) {
+                        if ($offset + 2 > $length) {
+                            return false;
+                        }
                         $size = unpack('n', $buffer, $offset)[1];
                         if ($size === 0) { //end marker
                             $offset += 2;
                             continue;
+                        }
+                        if ($offset + 2 + $size > $length) {
+                            return false;
                         }
                         $chunk = substr($buffer, $offset, $size + 2);
                         $offset += $size + 2;

@@ -74,6 +74,18 @@ abstract class AProtocol
     }
 
     /**
+     * Set outgoing write buffer size in bytes.
+     * Outgoing chunks are coalesced until at least this many bytes are pending, then written to the connection at once.
+     *
+     * @param int $bytes Buffer size in bytes. 0 disables buffering (every chunk is written separately).
+     */
+    public function setWriteBufferSize(int $bytes): static
+    {
+        $this->writeBufferSize = max(0, $bytes);
+        return $this;
+    }
+
+    /**
      * Write to connection
      * @throws ConnectException
      */

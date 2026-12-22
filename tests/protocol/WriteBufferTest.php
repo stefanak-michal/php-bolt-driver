@@ -3,7 +3,7 @@
 namespace Bolt\tests\protocol;
 
 use Bolt\connection\AConnection;
-use Bolt\packstream\v1\Packer;
+use Bolt\packstream\IPackListGenerator;
 use Bolt\protocol\V5_8;
 use PHPUnit\Framework\TestCase;
 
@@ -19,8 +19,6 @@ class WriteBufferTest extends TestCase
     {
         return new class extends AConnection {
             public array $writes = [];
-
-            public function __construct(string $ip = "127.0.0.1", int $port = 7687, float $timeout = 15) {}
 
             public function connect(): bool
             {
@@ -44,15 +42,11 @@ class WriteBufferTest extends TestCase
     /**
      * @return array{0: string, 1: int} wire bytes, number of write calls
      */
-    private function send(int $bufferSize, array $params): array
+    private function send(int $bufferSize, mixed $params): array
     {
         $connection = $this->recordingConnection();
-        $protocol = new V5_8($connection);
-        $property = new \ReflectionProperty($protocol, 'writeBufferSize');
-        $property->setValue($protocol, $bufferSize);
-
-        $method = new \ReflectionMethod($protocol, 'write');
-        $method->invoke($protocol, (new Packer())->pack(0x10, 'RETURN $x', ['x' => $params]));
+        $protocol = (new V5_8($connection))->setWriteBufferSize($bufferSize);
+        $protocol->run('RETURN $x', ['x' => $params]);
 
         return [implode('', $connection->writes), count($connection->writes)];
     }
@@ -80,5 +74,81 @@ class WriteBufferTest extends TestCase
         [$bytes, $writes] = $this->send(65536, [1, 2, 3]);
         $this->assertSame(1, $writes);
         $this->assertSame("\x00\x00", substr($bytes, -2));
+    }
+
+    public function testNegativeBufferSizeIsClampedToZero(): void
+    {
+        $params = range(1, 100);
+        [$unbufferedBytes, $unbufferedWrites] = $this->send(0, $params);
+        [$negativeBytes, $negativeWrites] = $this->send(-1024, $params);
+
+        $this->assertSame($unbufferedBytes, $negativeBytes);
+        $this->assertSame($unbufferedWrites, $negativeWrites);
+    }
+
+    public function testLazyGeneratorFlushesDuringIteration(): void
+    {
+        $totalItems = 500;
+        $payload = str_repeat('x', 100);
+
+        $makeGenerator = static function (?AConnection $conn = null) use ($totalItems, $payload): IPackListGenerator {
+            return new class ($totalItems, $payload, $conn) implements IPackListGenerator {
+                private int $index = 0;
+                public int $writesDuringIteration = 0;
+
+                public function __construct(
+                    private readonly int $total,
+                    private readonly string $item,
+                    private readonly ?AConnection $conn,
+                ) {}
+
+                public function current(): string
+                {
+                    return $this->item;
+                }
+
+                public function key(): int
+                {
+                    return $this->index;
+                }
+
+                public function next(): void
+                {
+                    $this->index++;
+                    if ($this->conn !== null && $this->index < $this->total) {
+                        $this->writesDuringIteration = max($this->writesDuringIteration, count($this->conn->writes));
+                    }
+                }
+
+                public function valid(): bool
+                {
+                    return $this->index < $this->total;
+                }
+
+                public function rewind(): void
+                {
+                    $this->index = 0;
+                }
+
+                public function count(): int
+                {
+                    return $this->total;
+                }
+            };
+        };
+
+        // Reference unbuffered bytes
+        [$referenceBytes, $referenceWrites] = $this->send(0, $makeGenerator());
+
+        // Buffered with 4 KiB threshold: ~50 KiB payload should flush multiple times before iteration finishes
+        $connection = $this->recordingConnection();
+        $generator = $makeGenerator($connection);
+        (new V5_8($connection))
+            ->setWriteBufferSize(4096)
+            ->run('RETURN $x', ['x' => $generator]);
+
+        $this->assertSame($referenceBytes, implode('', $connection->writes));
+        $this->assertGreaterThan(1, $generator->writesDuringIteration);
+        $this->assertLessThan($referenceWrites, count($connection->writes));
     }
 }
