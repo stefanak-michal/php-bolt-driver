@@ -46,6 +46,7 @@ final class ConnectionTest extends TestLayer
 
     /**
      * @dataProvider provideConnections
+     * @group slow
      */
     public function testLongNoTimeout(string $alias): void
     {

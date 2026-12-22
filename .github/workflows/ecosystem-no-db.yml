@@ -21,7 +21,7 @@ jobs:
         with:
           php-version: ${{ matrix.php-version }}
           extensions: mbstring, sockets
-          coverage: xdebug
+          coverage: none
           ini-values: max_execution_time=0, variables_order="EGPCS"
 
       - name: Remove dresscode on PHP < 8.4
